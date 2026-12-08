@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Generate an auditable OLX offer ranking from validated observations on stdin."""
+"""Generate an auditable offer ranking from validated observations on stdin."""
 import json
 import re
 import sys
@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
-ID_PATTERN = re.compile(r"^olx:[0-9]+$")
+AMAZON_ASIN_URL_RE = re.compile(r"/(?:dp|gp/product)/([A-Z0-9]{10})(?:/|$)", re.I)
 
 
 def fail(message):
@@ -27,11 +27,16 @@ def configure_utf8():
             stream.reconfigure(encoding="utf-8")
 
 
-def validate_olx_url(key, url):
+def validate_base_url(key, url):
     parsed_url = urlparse(url)
     host = (parsed_url.hostname or "").lower()
     if parsed_url.scheme not in ("http", "https") or not host or "..." in url or "…" in url:
         fail("URL completa obrigatória: " + key)
+    return parsed_url, host
+
+
+def validate_olx_url(key, url):
+    parsed_url, host = validate_base_url(key, url)
     if host != "olx.com.br" and not host.endswith(".olx.com.br"):
         fail("URL deve ser de anúncio da OLX: " + key)
     match = re.search(r"-(\d+)/?$", parsed_url.path)
@@ -39,6 +44,34 @@ def validate_olx_url(key, url):
         fail("URL deve terminar no ID do anúncio: " + key)
     if match.group(1) != key.split(":", 1)[1]:
         fail("ID não confere com a URL: " + key)
+
+
+def validate_amazon_url(key, url):
+    parsed_url, host = validate_base_url(key, url)
+    if host != "amazon.com.br" and not host.endswith(".amazon.com.br"):
+        fail("URL deve ser de produto da Amazon Brasil: " + key)
+    match = AMAZON_ASIN_URL_RE.search(parsed_url.path)
+    if not match:
+        fail("URL deve conter /dp/<ASIN> ou /gp/product/<ASIN>: " + key)
+    if match.group(1).upper() != key.split(":", 1)[1]:
+        fail("ID não confere com a URL: " + key)
+
+
+# Registro extensível de marketplaces suportados: prefixo -> (regex do ID, validador de URL).
+MARKETPLACES = {
+    "olx": (re.compile(r"^[0-9]+$"), validate_olx_url),
+    "amazon": (re.compile(r"^[A-Z0-9]{10}$"), validate_amazon_url),
+}
+
+
+def parse_canonical_id(key):
+    if not isinstance(key, str) or ":" not in key:
+        fail("id deve ser olx:<digitos> ou amazon:<ASIN>: " + repr(key))
+    source, raw_id = key.split(":", 1)
+    spec = MARKETPLACES.get(source)
+    if not spec or not spec[0].match(raw_id):
+        fail("id deve ser olx:<digitos> ou amazon:<ASIN>: " + repr(key))
+    return source, spec[1]
 
 
 def main():
@@ -55,8 +88,7 @@ def main():
         if not isinstance(item, dict):
             fail("observacao deve ser um objeto")
         key = item.get("id")
-        if not isinstance(key, str) or not ID_PATTERN.match(key):
-            fail("id deve ser olx:<digitos>: " + repr(key))
+        parse_canonical_id(key)
         stamp = item.get("verificado_em")
         try:
             parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -76,8 +108,9 @@ def main():
         if item["status"] != "confirmado":
             excluded.append({"id": key, "motivo": item["status"], "detalhes": item})
             continue
+        source, validate_url = parse_canonical_id(key)
         url = item.get("url", "")
-        validate_olx_url(key, url)
+        validate_url(key, url)
         if not isinstance(item.get("modelo"), str) or not item["modelo"].strip():
             fail("modelo obrigatório: " + key)
         if not isinstance(item.get("evidencia"), str) or not item["evidencia"].strip():
@@ -97,14 +130,15 @@ def main():
                 raise InvalidOperation()
         except (InvalidOperation, ValueError):
             fail("preço inválido: " + key)
-        ranked.append((price, key, item))
+        ranked.append((price, key, source, item))
 
     ranked.sort(key=lambda row: (row[0], row[1]))
     result = {"criterio": criterion, "ranking": [], "excluidos": excluded}
-    for position, (price, key, item) in enumerate(ranked, 1):
+    for position, (price, key, source, item) in enumerate(ranked, 1):
         result["ranking"].append(
             {
                 "posicao": position,
+                "fonte": source,
                 "id": key,
                 "preco": format(price, ".2f"),
                 "modelo": item["modelo"],

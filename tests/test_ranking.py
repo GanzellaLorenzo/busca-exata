@@ -127,6 +127,110 @@ class RankingTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("mesmo id e horário", result.stderr)
 
+    def test_ranks_amazon_and_olx_together(self):
+        payload = json.loads(json.dumps(BASE))
+        payload["observacoes"].append(
+            {
+                "id": "amazon:B0C7W8GZMJ",
+                "url": "https://www.amazon.com.br/Placa-MSI-RTX-4060/dp/B0C7W8GZMJ",
+                "modelo": "RTX 4060 8GB MSI",
+                "status": "confirmado",
+                "precos": {"anunciado": 1100},
+                "verificado_em": "2026-12-08T15:45:00-03:00",
+                "evidencia": "anyfetch fetch --fresh na Amazon Brasil",
+                "condicao": "novo",
+            }
+        )
+        result = run(payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(
+            [(row["id"], row["fonte"]) for row in data["ranking"]],
+            [
+                ("amazon:B0C7W8GZMJ", "amazon"),
+                ("olx:456", "olx"),
+                ("olx:123", "olx"),
+            ],
+        )
+
+    def test_accepts_amazon_gp_product_url(self):
+        payload = {
+            "criterio": "anunciado",
+            "observacoes": [
+                {
+                    "id": "amazon:B0F8PHNDVG",
+                    "url": "https://www.amazon.com.br/gp/product/B0F8PHNDVG",
+                    "modelo": "RTX 4060 Galax",
+                    "status": "confirmado",
+                    "precos": {"anunciado": 2199.9},
+                    "verificado_em": "2026-12-08T15:46:00-03:00",
+                    "evidencia": "página do produto",
+                }
+            ],
+        }
+        result = run(payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["ranking"][0]["fonte"], "amazon")
+        self.assertEqual(data["ranking"][0]["preco"], "2199.90")
+
+    def test_rejects_non_amazon_domain_for_amazon_id(self):
+        payload = {
+            "criterio": "anunciado",
+            "observacoes": [
+                {
+                    "id": "amazon:B0C7W8GZMJ",
+                    "url": "https://www.amazon.com/dp/B0C7W8GZMJ",
+                    "modelo": "RTX 4060",
+                    "status": "confirmado",
+                    "precos": {"anunciado": 1100},
+                    "verificado_em": "2026-12-08T15:45:00-03:00",
+                    "evidencia": "página",
+                }
+            ],
+        }
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Amazon Brasil", result.stderr)
+
+    def test_rejects_amazon_listing_url(self):
+        payload = {
+            "criterio": "anunciado",
+            "observacoes": [
+                {
+                    "id": "amazon:B0C7W8GZMJ",
+                    "url": "https://www.amazon.com.br/s?k=rtx+4060",
+                    "modelo": "RTX 4060",
+                    "status": "confirmado",
+                    "precos": {"anunciado": 1100},
+                    "verificado_em": "2026-12-08T15:45:00-03:00",
+                    "evidencia": "listagem",
+                }
+            ],
+        }
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("/dp/<ASIN>", result.stderr)
+
+    def test_rejects_amazon_id_mismatch(self):
+        payload = {
+            "criterio": "anunciado",
+            "observacoes": [
+                {
+                    "id": "amazon:B0C7W8GZMJ",
+                    "url": "https://www.amazon.com.br/dp/B0F8PHNDVG",
+                    "modelo": "RTX 4060",
+                    "status": "confirmado",
+                    "precos": {"anunciado": 1100},
+                    "verificado_em": "2026-12-08T15:45:00-03:00",
+                    "evidencia": "página",
+                }
+            ],
+        }
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("não confere", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
