@@ -42,6 +42,20 @@ class AmazonListTest(unittest.TestCase):
         )
         self.assertEqual(parse_markdown(md), [])
 
+    def test_parses_direct_dp_and_gp_product_urls(self):
+        md = (
+            "[RTX 4060 Direta](https://www.amazon.com.br/dp/B0HL124WVX)\n"
+            "[RTX 4060 GP](https://www.amazon.com.br/gp/product/B0C7W8GZMJ?th=1)\n"
+        )
+        ads = parse_markdown(md)
+        self.assertEqual(len(ads), 2)
+        self.assertEqual(ads[0]["id"], "amazon:B0HL124WVX")
+        self.assertEqual(ads[0]["url"], "https://www.amazon.com.br/dp/B0HL124WVX")
+        self.assertEqual(ads[0]["title"], "RTX 4060 Direta")
+        self.assertEqual(ads[1]["id"], "amazon:B0C7W8GZMJ")
+        self.assertEqual(ads[1]["url"], "https://www.amazon.com.br/dp/B0C7W8GZMJ")
+        self.assertEqual(ads[1]["title"], "RTX 4060 GP")
+
 
 if __name__ == "__main__":
     unittest.main()

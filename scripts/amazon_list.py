@@ -12,7 +12,7 @@ import sys
 from datetime import datetime, timezone
 
 MD_LINK_RE = re.compile(
-    r"\[([^\]]+)\]\((https://(?:www\.)?amazon\.com\.br/[^)\s]*/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?#][^)\s]*)?)\)",
+    r"\[([^\]]+)\]\((https://(?:www\.)?amazon\.com\.br/(?:[^)\s]*/)?(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?#][^)\s]*)?)\)",
     re.I,
 )
 PRICE_RE = re.compile(r"R\\?\$\s*([0-9]{1,3}(?:\\?\.[0-9]{3})*|[0-9]+)(?:,([0-9]{2}))?")
