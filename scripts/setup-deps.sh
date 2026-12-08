@@ -89,7 +89,8 @@ check_anyfetch() {
 install_anyfetch() {
   echo "Anyfetch é uma dependência externa (Apache-2.0), de github.com/aliasmode/anyfetch."
   echo "Ela não faz parte deste repositório. O instalador oficial vai baixar o binário"
-  echo "e colocá-lo em ~/.local/bin."
+  echo "e colocá-lo em ~/.local/bin. Ele também conecta o anyfetch aos harnesses"
+  echo "detectados (anyfetch setup)."
   echo
   echo "Comando que será executado:"
   echo "  curl -fsSL $INSTALL_URL | sh"

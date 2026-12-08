@@ -55,3 +55,23 @@ jobs:
               json.loads(line)
           print(f"evals OK: {len(lines)} casos")
           PY
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: PowerShell help
+        shell: pwsh
+        run: ./scripts/setup-deps.ps1 -Help
+      - name: PowerShell check without anyfetch
+        shell: pwsh
+        run: |
+          ./scripts/setup-deps.ps1 -Check
+          if ($LASTEXITCODE -ne 1) { throw "esperava exit 1 sem anyfetch" }
+          Write-Host "check sem anyfetch OK"
+          exit 0

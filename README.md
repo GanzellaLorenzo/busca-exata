@@ -45,11 +45,13 @@ Passos:
 2. Clone o repo em <skills>/busca-exata. O diretório precisa se chamar busca-exata.
    Se já existir, rode `git -C <skills>/busca-exata pull --ff-only`; se houver
    alterações locais, pare e me avise.
-3. Rode `<skills>/busca-exata/scripts/setup-deps.sh --check`.
+3. Rode `<skills>/busca-exata/scripts/setup-deps.sh --check` (Linux/macOS) ou
+   `<skills>/busca-exata/scripts/setup-deps.ps1 -Check` (Windows).
 4. Se faltar anyfetch ou a versão for < 0.8:
    - mostre a URL e o comando que serão executados;
    - peça minha confirmação;
-   - só então rode `scripts/setup-deps.sh --install`.
+   - só então rode `scripts/setup-deps.sh --install` (ou `setup-deps.ps1 -Install`
+     no Windows).
 5. Confirme Python 3.8+.
 6. Teste o ranking com o JSON de exemplo do SKILL.md e confirme que sai um ranking.
 7. Me responda com: caminho instalado, versão do anyfetch, versão do Python e
@@ -69,15 +71,32 @@ git clone https://github.com/GanzellaLorenzo/busca-exata.git ~/.claude/skills/bu
 O nome do diretório precisa ser `busca-exata` para bater com o `name` da skill.
 Para OpenCode, clone em `~/.agents/skills/busca-exata`.
 
-Se faltar o anyfetch, o script mostra o que será feito e pede confirmação:
+Se faltar o anyfetch (Linux/macOS), o script mostra o que será feito e pede confirmação:
 
 ```bash
 ~/.claude/skills/busca-exata/scripts/setup-deps.sh --install
 ```
 
-O instalador oficial coloca o binário em `~/.local/bin`. Alternativa:
-`npx @aliasmode/anyfetch`. Se usar o plugin do Claude Code para o anyfetch,
-não rode o instalador também — as ferramentas duplicam.
+O instalador oficial coloca o binário em `~/.local/bin` e também conecta o
+anyfetch aos harnesses detectados. Alternativa: `npx @aliasmode/anyfetch`. Se
+usar o plugin do Claude Code para o anyfetch, não rode o instalador também — as
+ferramentas duplicam.
+
+### Windows (PowerShell 5.1+)
+
+```powershell
+git clone https://github.com/GanzellaLorenzo/busca-exata.git "$HOME\.claude\skills\busca-exata"
+& "$HOME\.claude\skills\busca-exata\scripts\setup-deps.ps1" -Check
+```
+
+Se faltar o anyfetch:
+
+```powershell
+& "$HOME\.claude\skills\busca-exata\scripts\setup-deps.ps1" -Install
+```
+
+O script mostra o comando oficial, pede confirmação e avisa que o instalador
+também conecta o anyfetch aos harnesses detectados.
 
 ## Uso
 

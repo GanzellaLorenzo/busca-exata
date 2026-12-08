@@ -10,7 +10,8 @@ description: >-
 license: MIT
 compatibility: >-
   Requer anyfetch >= 0.8 (CLI no PATH) e Python >= 3.8 para scripts/ranking.py.
-  Navegador é opcional para extrair cartões. macOS, Linux e Windows.
+  Navegador é opcional para extrair cartões. macOS, Linux e Windows
+  (PowerShell 5.1+).
 metadata:
   author: Lorenzo Ganzella
   version: "0.3.0"
@@ -30,6 +31,8 @@ Execute a partir da raiz desta skill:
 ```bash
 scripts/setup-deps.sh --check
 ```
+
+No Windows, use `scripts/setup-deps.ps1 -Check`.
 
 - **anyfetch** (Apache-2.0, https://github.com/aliasmode/anyfetch) é obrigatório. Não é distribuído neste repositório. Se faltar ou for anterior a 0.8, pare e mostre o comando oficial de instalação. Só rode `scripts/setup-deps.sh --install` depois de o usuário autorizar; nunca instale silenciosamente nem rode `anyfetch setup` sem consentimento (ele altera configurações de harnesses).
 - **Python 3.8+** é usado apenas por `scripts/ranking.py` (somente stdlib).
