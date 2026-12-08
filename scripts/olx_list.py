@@ -16,6 +16,18 @@ ANCHOR_RE = re.compile(
     re.S,
 )
 TAG_RE = re.compile(r"<[^>]+>")
+COUNTER_RE = re.compile(r"(\d+)\s*-\s*(\d+)\s*de\s*([\d.]+)")
+
+
+def parse_counter(document):
+    match = COUNTER_RE.search(document)
+    if not match:
+        return {}
+    return {
+        "shown_start": int(match.group(1)),
+        "shown_end": int(match.group(2)),
+        "counter_total": int(match.group(3).replace(".", "")),
+    }
 
 
 def parse_html(document):
@@ -82,13 +94,28 @@ def main():
 
     pages = []
     ads = {}
+    seen = set()
 
     if args.from_html:
         for path in args.from_html:
             with open(path, encoding="utf-8") as handle:
-                found = parse_html(handle.read())
-            pages.append({"url": path, "http_status": None, "bot_challenge": None, "ads": len(found)})
-            for ad in found:
+                document = handle.read()
+            found = parse_html(document)
+            counter = parse_counter(document)
+            new = [ad for ad in found if ad["id"] not in seen]
+            pages.append(
+                {
+                    "url": path,
+                    "http_status": None,
+                    "bot_challenge": None,
+                    "ads": len(found),
+                    "new_ads": len(new),
+                    "repeat": bool(found) and not new,
+                    **counter,
+                }
+            )
+            for ad in new:
+                seen.add(ad["id"])
                 ads.setdefault(ad["id"], ad)
     else:
         results = fetch(args.urls, args.lightpanda, args.wait_ms)
@@ -110,16 +137,23 @@ def main():
             results = list(by_url.values())
 
         for result in results:
-            found = parse_html(result.get("content") or "")
+            document = result.get("content") or ""
+            found = parse_html(document)
+            counter = parse_counter(document)
+            new = [ad for ad in found if ad["id"] not in seen]
             pages.append(
                 {
                     "url": result.get("url"),
                     "http_status": result.get("http_status"),
                     "bot_challenge": result.get("bot_challenge"),
                     "ads": len(found),
+                    "new_ads": len(new),
+                    "repeat": bool(found) and not new,
+                    **counter,
                 }
             )
-            for ad in found:
+            for ad in new:
+                seen.add(ad["id"])
                 ads.setdefault(ad["id"], ad)
 
     output = {

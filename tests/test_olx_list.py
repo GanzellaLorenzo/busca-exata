@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 import unittest
 
-from scripts.olx_list import parse_html
+from scripts.olx_list import parse_counter, parse_html
 
 HTML = """
 <a href="https://sp.olx.com.br/sao-paulo-e-regiao/informatica/placas-de-video/rtx-3060-12gb-1559430792">
@@ -35,6 +35,15 @@ class OlxListTest(unittest.TestCase):
             '<a href="https://sp.mercadolivre.com.br/anuncio/rtx-3060-1559430792">fora</a>'
         )
         self.assertEqual(ads, [])
+
+    def test_parses_counter(self):
+        self.assertEqual(
+            parse_counter("1 - 50 de 1.234 resultados"),
+            {"shown_start": 1, "shown_end": 50, "counter_total": 1234},
+        )
+
+    def test_counter_absent(self):
+        self.assertEqual(parse_counter("sem contador"), {})
 
 
 if __name__ == "__main__":
