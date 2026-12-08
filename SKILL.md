@@ -13,7 +13,7 @@ compatibility: >-
   (ou navegador com DOM); no Windows, via WSL ou navegador.
 metadata:
   author: Lorenzo Ganzella
-  version: "0.5.0"
+  version: "0.6.0"
   repository: https://github.com/GanzellaLorenzo/busca-exata
 ---
 
@@ -80,7 +80,9 @@ Leia listagens pelo DOM, não pelo Markdown:
 python3 scripts/olx_list.py "https://www.olx.com.br/anuncios/rtx-3060?o=1" "https://www.olx.com.br/anuncios/rtx-3060?o=2"
 ```
 
-O script chama o Lightpanda e devolve `ads` (id, url, title) e `pages`. Cada página rende ~50 anúncios; 4 páginas de RTX 3060 deram 146 em ~5 s. Compare `total` com o contador `1 - N de M` da página: se faltar muito, a página não carregou ou há bloqueio; registre a lacuna.
+O script chama o Lightpanda e devolve `ads` (id, url, title) e `pages`. Cada página rende ~50 anúncios; as 4 páginas de RTX 3060 deram 162 em 2,4–5,6 s (3 execuções). Compare `total` com o contador `1 - N de M` da página: se faltar muito, a página não carregou ou há bloqueio; registre a lacuna.
+
+O anyfetch só aciona o renderizador quando a página não tem conteúdo. A OLX entrega os primeiros cartões no HTML, então ele considera a página pronta, não renderiza o resto e devolve ~52 de 162. Não use a listagem em Markdown para cobertura.
 
 Sem Lightpanda, use um navegador com DOM (Brave DevTools/Playwright). Só com anyfetch, a listagem perde cartões (52 de 162 no teste): nesse caso, declare cobertura parcial.
 

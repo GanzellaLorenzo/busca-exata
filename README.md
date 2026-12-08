@@ -141,16 +141,21 @@ Entrega/OLX Pay é confirmada no início (padrão: sim).
 - **Categorias por estado** (`.../estado-<uf>`); regiões e cidades costumam repetir o estado.
 - **Buscadores** com `--site olx.com.br --page N`, para descobrir URLs.
 - **Paginação** com `?o=1..N` até a página vir vazia; o limite observado é 25 páginas por recorte.
-- **Enumeração com Lightpanda** via `scripts/olx_list.py`: lê o DOM e devolve `ads` (id, url, title). 4 páginas de RTX 3060 deram 146 cartões visíveis (162 no contador da OLX) em ~5 s. O anyfetch sozinho via 52 de 162.
+- **Enumeração com Lightpanda** via `scripts/olx_list.py`: lê o DOM e devolve `ads` (id, url, title). 4 páginas de RTX 3060 deram 162 cartões em 2,4–5,6 s (3 execuções). O anyfetch sozinho via 52 de 162.
 - **Validação priorizada**: abre os candidatos em ordem de preço de listagem/aderência até formar **15 confirmadas + 5 de reserva**; preço confirmado só na página do anúncio, lendo `content` + `description` do JSON.
 - **Ranking** por um único critério (`anunciado`, `pix` ou `total`), gerado por código.
 - **Top 15**: a tabela mostra até 15 confirmadas; se houver mais, a skill diz quantas ficaram de fora e quantas candidatas ainda não foram validadas. "Quero mais" continua a fila; "busca completa" valida todas. Antes de parar, valida qualquer candidato sem preço de listagem ou com preço abaixo do 15º confirmado.
 
 ### Por que Lightpanda
 
-No QA com os 146 cartões visíveis de RTX 3060 (162 no contador da OLX), o menor
-12 GB funcional foi **R$ 1.189**. Lendo só com anyfetch (52 anúncios), o menor era
-**R$ 1.850**. A diferença é cobertura: sem o DOM, anúncios mais baratos ficam de fora.
+No QA com os 162 cartões de RTX 3060, o menor 12 GB funcional foi **R$ 1.189**.
+Lendo só com anyfetch (52 anúncios), o menor era **R$ 1.850**. A diferença é
+cobertura: sem o DOM, anúncios mais baratos ficam de fora.
+
+O anyfetch usa Readability e só chama o Lightpanda quando a extração fica vazia.
+A OLX entrega os primeiros cartões no HTML, então o anyfetch considera a página
+pronta, não renderiza o resto e devolve ~52 de 162. O Lightpanda lê o DOM depois
+do JavaScript e devolve os 162.
 
 A saída declara quantas páginas foram lidas, onde houve bloqueio e quantas candidatas
 ficaram sem validação. A skill não promete “todos os anúncios da OLX”; promete o
@@ -158,9 +163,9 @@ menor preço **encontrado e verificado** entre as ofertas cobertas.
 
 ## Velocidade
 
-- **Enumeração com Lightpanda**: 4 páginas (146 cartões visíveis; 162 no contador) em ~5,4 s.
-- **Validação com anyfetch**: 146 anúncios em 15 lotes de 10, ~18,2 s.
-- **Total**: ~24 s para cobrir e validar a lista inteira.
+- **Enumeração com Lightpanda**: 4 páginas (162 cartões) em 2,4–5,6 s (3 execuções).
+- **Validação com anyfetch**: 162 anúncios em 17 lotes de 10, ~22 s em condições normais (pode chegar a ~65 s com throttling).
+- **Total**: ~25 s em condições normais.
 - **Só anyfetch**: ~1 s por 4 páginas, mas vê 52 dos 162 — cobertura parcial.
 
 Em 403/429, o lote cai pela metade e a pausa dobra. A validação do top 15 + reserva
