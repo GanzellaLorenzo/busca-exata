@@ -16,7 +16,7 @@ function Show-Usage {
     @"
 Uso: scripts/setup-deps.ps1 [-Check | -Install] [-Yes]
 
-  -Check    Verifica Python 3.8+ e anyfetch >= 0.8 (padrão).
+  -Check    Verifica Python 3.8+, anyfetch >= 0.8 e Lightpanda >= 1.0 (padrão).
   -Install  Mostra o que será feito, pede confirmação e instala o anyfetch
             pelo instalador oficial. Requer -Yes para rodar sem prompt.
   -Yes      Não pergunta (use só depois de o usuário autorizar).
@@ -125,6 +125,23 @@ function Check-Anyfetch {
     return $true
 }
 
+function Check-Lightpanda {
+    $cmd = Get-Command lightpanda -ErrorAction SilentlyContinue
+    if (-not $cmd) {
+        Write-Host "AVISO: Lightpanda ausente; a cobertura completa depende dele ou de um navegador com DevTools."
+        Write-Host "  Windows: use WSL (https://github.com/lightpanda-io/browser) ou Brave/Playwright."
+        return $false
+    }
+    $line = & $cmd.Source version 2>$null | Select-Object -First 1
+    $version = ($line -split '\s+')[0]
+    if (-not $version) {
+        Write-Host "AVISO: não consegui ler a versão do Lightpanda." -ForegroundColor Yellow
+        return $false
+    }
+    Write-Host "OK: Lightpanda $version ($($cmd.Source))"
+    return $true
+}
+
 function Install-Anyfetch {
     Write-Host "Anyfetch é uma dependência externa (Apache-2.0), de github.com/aliasmode/anyfetch."
     Write-Host "Ela não faz parte deste repositório. O instalador oficial vai baixar o binário"
@@ -154,26 +171,34 @@ function Install-Anyfetch {
 Write-Host "== busca-exata: dependências =="
 $pythonOk = Check-Python
 $anyfetchOk = Check-Anyfetch
+$lightpandaOk = Check-Lightpanda
 
 if (-not $pythonOk) {
     exit 1
 }
 
 if ($anyfetchOk) {
+    if (-not $lightpandaOk) {
+        Write-Host "AVISO: sem Lightpanda, a skill roda em cobertura parcial."
+    }
     exit 0
 }
 
 if ($Install) {
     if (Install-Anyfetch) {
-        Write-Host "Dependências prontas."
+        if (-not $lightpandaOk) {
+            Write-Host "AVISO: Lightpanda ainda falta; a cobertura completa depende dele ou de um navegador com DevTools."
+        }
+        Write-Host "Dependências básicas prontas."
         exit 0
     }
     exit 1
 }
 
 Write-Host ""
-Write-Host "Instale o anyfetch com:"
+Write-Host "Instale as dependências com:"
 Write-Host "  scripts/setup-deps.ps1 -Install"
 Write-Host "ou manualmente:"
 Write-Host "  irm $InstallUrl | iex"
+Write-Host "  Lightpanda no Windows: use WSL ou um navegador com DevTools."
 exit 1

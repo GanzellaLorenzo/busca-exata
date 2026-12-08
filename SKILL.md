@@ -9,12 +9,11 @@ description: >-
   acessar conta ou pesquisar outros marketplaces sem pedido explícito.
 license: MIT
 compatibility: >-
-  Requer anyfetch >= 0.8 (CLI no PATH) e Python >= 3.8 para scripts/ranking.py.
-  Navegador é opcional para extrair cartões. macOS, Linux e Windows
-  (PowerShell 5.1+).
+  Requer anyfetch >= 0.8 e Python >= 3.8. Cobertura completa exige Lightpanda >= 1.0
+  (ou navegador com DOM); no Windows, via WSL ou navegador.
 metadata:
   author: Lorenzo Ganzella
-  version: "0.4.0"
+  version: "0.5.0"
   repository: https://github.com/GanzellaLorenzo/busca-exata
 ---
 
@@ -35,9 +34,9 @@ scripts/setup-deps.sh --check
 No Windows, use `scripts/setup-deps.ps1 -Check`.
 
 - **anyfetch** (Apache-2.0, https://github.com/aliasmode/anyfetch) é obrigatório. Não é distribuído neste repositório. Se faltar ou for anterior a 0.8, pare e mostre o comando oficial de instalação. Só rode `scripts/setup-deps.sh --install` depois de o usuário autorizar; nunca instale silenciosamente nem rode `anyfetch setup` sem consentimento (ele altera configurações de harnesses).
-- **Python 3.8+** é usado apenas por `scripts/ranking.py` (somente stdlib).
-- **Navegador** (Brave DevTools, Playwright ou browser embutido) é opcional; use se estiver disponível e a página exigir renderização.
-- **Lightpanda** é opcional. O anyfetch o usa automaticamente para páginas que exigem JS, mas a OLX não precisa dele: no teste, o conteúdo e os IDs foram idênticos com e sem.
+- **Lightpanda >= 1.0** (AGPL-3.0, https://github.com/lightpanda-io/browser) é obrigatório para **cobertura completa**: ele lê o DOM da listagem e devolve todos os cartões. O anyfetch sozinho perde anúncios (52 de 162 no teste). No Windows nativo, use WSL ou um navegador com DevTools.
+- **Python 3.8+** é usado por `scripts/ranking.py` e `scripts/olx_list.py` (somente stdlib).
+- **Navegador** (Brave DevTools, Playwright ou browser embutido) é uma alternativa ao Lightpanda para ler o DOM quando ele não estiver disponível.
 - Use as ferramentas que o harness expõe. Não presuma conectores privados de outro ambiente (Tavily, Brave, Lightpanda); se existirem, são complementos, não requisitos.
 - O pedido autoriza pesquisar, não instalar nem persistir dados. Histórico e checkpoints exigem consentimento.
 
@@ -73,14 +72,26 @@ Fontes de descoberta, em ordem:
 
 Não use `/q/` nem `/busca`; a OLX as desencoraja no `robots.txt`. Prefira as páginas de palavra-chave e categorias.
 
+### Enumeração da listagem
+
+Leia listagens pelo DOM, não pelo Markdown:
+
+```bash
+python3 scripts/olx_list.py "https://www.olx.com.br/anuncios/rtx-3060?o=1" "https://www.olx.com.br/anuncios/rtx-3060?o=2"
+```
+
+O script chama o Lightpanda e devolve `ads` (id, url, title) e `pages`. Cada página rende ~50 anúncios; 4 páginas de RTX 3060 deram 146 em ~5 s. Compare `total` com o contador `1 - N de M` da página: se faltar muito, a página não carregou ou há bloqueio; registre a lacuna.
+
+Sem Lightpanda, use um navegador com DOM (Brave DevTools/Playwright). Só com anyfetch, a listagem perde cartões (52 de 162 no teste): nesse caso, declare cobertura parcial.
+
 ### Paginação
 
 - Use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria; `o` é o número da página. A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7).
 - Continue até a página vir sem nenhum anúncio (apenas o shell da categoria) ou até o limite observado de 25 páginas por recorte.
 - Se `?o=` retornar 403, 429, challenge ou CAPTCHA, pare aquele recorte, registre a lacuna e não insista.
-- Agrupe até 10 páginas por chamada do `anyfetch fetch` (ele busca em paralelo) e espere 1–2 s entre lotes. Um lote por vez, sem processos simultâneos. Use `--max-chars 200000` e leia o array `pages`.
+- Passe até 10 URLs ao `olx_list.py` por chamada; ele busca em paralelo. Espere 1–2 s entre lotes. Um lote por vez, sem processos simultâneos.
 - Em 403/429/challenge, reduza o lote pela metade e dobre a pausa; após dois bloqueios seguidos, pare o recorte.
-- Página com cartões mas menos links que cartões é **extração incompleta**: tente o navegador, outra variação ou registre a lacuna. Nunca associe preço a título por proximidade.
+- Se `total` do `olx_list.py` ficar muito abaixo do contador da página, tente outra variação, o navegador ou registre a lacuna. Nunca associe preço a título por proximidade.
 
 Acumule os cartões de todas as páginas e variações e deduplique pelo ID canônico `olx:<dígitos finais da URL do anúncio>`. Anúncio individual termina em `-<dígitos>`; URL `/anuncios/<slug>` é página de listagem, não oferta.
 
@@ -114,6 +125,8 @@ Valide em lotes de até 10 anúncios: `anyfetch fetch url1 ... url10 --format js
 Aceite como evidência mínima título, atributos, preço, disponibilidade e o campo `description` quando presente. Use descrição e fotos quando acessíveis. Se a descrição disser "não envio", trate como retirada; se disser "envio/entrego", trate como entrega; se não mencionar, `não informado`. Se a distinção essencial depender da descrição e ela não estiver acessível, marque `pendente` com o motivo; não trate ausência de descrição como incompatibilidade nem infira forma física.
 
 Os campos padronizados da OLX são preenchidos pelo anunciante e podem estar errados ou não ter a opção exata. Se título e descrição identificarem o produto com clareza, uma divergência isolada não impede o ranking; registre-a. Mantenha pendente se a identidade do item ou um requisito essencial continuar incerto.
+
+Confirme que o anúncio é do item exato. Não aceite caixa/embalagem vazia, acessório, unidade com defeito/para peças, variante diferente (Ti, Super etc.), lote com vários modelos ou anúncio só de troca — salvo se o usuário pediu. Se o título não bastar, leia a `description`; se continuar ambíguo, marque `pendente` ou `incompativel`.
 
 Separe confirmados de pendentes. Se houver divergência relevante, estoque incerto, preço acessível apenas em busca/login ou bloqueio, declare a limitação; não invente dados nem promova a confirmado. Evidências de risco, como pagamento fora da plataforma ou preço incompatível, devem ser descritas sem rotular automaticamente o vendedor como fraudador.
 
@@ -196,6 +209,8 @@ Copie e marque:
 - [ ] Briefing respondido ou premissas declaradas
 - [ ] Variações listadas
 - [ ] Todas as páginas acessíveis varridas por variação (até página vazia/cap)
+- [ ] Listagem enumerada com Lightpanda/DOM e total comparado ao contador
+- [ ] Compatibilidade checada (caixa, defeito, Ti, lote, troca)
 - [ ] Candidatos priorizados e abertos em ordem de preço/aderência
 - [ ] Preço confirmado na página do anúncio, não na listagem
 - [ ] ranking.py executado; IDs únicos; ordem crescente

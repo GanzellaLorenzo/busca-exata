@@ -5,6 +5,7 @@ set -u
 set -o pipefail
 
 ANYFETCH_MIN="0.8"
+LIGHTPANDA_MIN="1.0"
 INSTALL_URL="https://aliasmode.github.io/anyfetch/install.sh"
 PYTHON_MIN="3.8"
 MODE="check"
@@ -14,7 +15,7 @@ usage() {
   cat <<'EOF'
 Uso: scripts/setup-deps.sh [--check|--install] [--yes]
 
-  --check    Verifica Python 3.8+ e anyfetch >= 0.8 (padrão).
+  --check    Verifica Python 3.8+, anyfetch >= 0.8 e Lightpanda >= 1.0 (padrão).
   --install  Mostra o que será feito, pede confirmação e instala o anyfetch
              pelo instalador oficial. Requer --yes para rodar sem TTY.
   --yes      Não pergunta (use só depois de o usuário autorizar).
@@ -119,29 +120,60 @@ install_anyfetch() {
   check_anyfetch
 }
 
+check_lightpanda() {
+  if command -v lightpanda >/dev/null 2>&1; then
+    BIN="$(command -v lightpanda)"
+  elif [ -x "$HOME/.local/bin/lightpanda" ]; then
+    BIN="$HOME/.local/bin/lightpanda"
+  else
+    echo "AVISO: Lightpanda ausente; a cobertura completa depende dele (ou de um navegador com DOM)."
+    echo "  macOS: brew install lightpanda-io/browser/lightpanda"
+    echo "  Linux: https://github.com/lightpanda-io/browser/releases"
+    echo "  Windows: use WSL ou um navegador com DevTools."
+    return 1
+  fi
+  VERSION="$("$BIN" version 2>/dev/null | head -n 1 | awk '{print $1}')"
+  if [ -z "$VERSION" ] || ! version_ge "$VERSION" "$LIGHTPANDA_MIN"; then
+    echo "AVISO: Lightpanda ${VERSION:-desconhecido} encontrado; é preciso >= $LIGHTPANDA_MIN."
+    return 1
+  fi
+  echo "OK: Lightpanda $VERSION ($BIN)"
+}
+
 echo "== busca-exata: dependências =="
 python_ok=0
 anyfetch_ok=0
+lightpanda_ok=0
 check_python || python_ok=1
 check_anyfetch || anyfetch_ok=1
+check_lightpanda || lightpanda_ok=1
 
 if [ "$python_ok" -ne 0 ]; then
   exit 1
 fi
 
 if [ "$anyfetch_ok" -eq 0 ]; then
+  if [ "$lightpanda_ok" -ne 0 ]; then
+    echo "AVISO: sem Lightpanda, a skill roda em cobertura parcial."
+  fi
   exit 0
 fi
 
 if [ "$MODE" = "install" ]; then
   install_anyfetch || exit $?
+  if [ "$lightpanda_ok" -ne 0 ]; then
+    echo "AVISO: Lightpanda ainda falta; a cobertura completa depende dele (ou de um navegador com DOM)."
+    exit 0
+  fi
   echo "Dependências prontas."
   exit 0
 fi
 
 echo
-echo "Instale o anyfetch com:"
+echo "Instale as dependências com:"
 echo "  scripts/setup-deps.sh --install"
 echo "ou manualmente:"
 echo "  curl -fsSL $INSTALL_URL | sh"
+echo "  macOS: brew install lightpanda-io/browser/lightpanda"
+echo "  Linux: https://github.com/lightpanda-io/browser/releases"
 exit 1
