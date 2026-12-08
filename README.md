@@ -22,7 +22,44 @@ menor preço verificado — com cobertura e limitações declaradas.
 - **Lightpanda** é opcional: o anyfetch o usa para páginas que exigem JS, mas a
   OLX não precisa dele (conteúdo e IDs idênticos com e sem no teste).
 
-## Instalação
+## Instalação com agente (recomendado)
+
+Cole a mensagem abaixo no seu agente — Claude Code, OpenCode, Codex, Cursor ou
+qualquer harness com skills e shell. Ele instala no diretório certo, verifica as
+dependências e testa o ranking antes de dizer que terminou.
+
+```text
+Instale a skill busca-exata a partir de https://github.com/GanzellaLorenzo/busca-exata.
+
+Regras:
+- Trabalhe só dentro do diretório de skills do meu harness.
+- Não instale nada, não rode `anyfetch setup` e não altere configuração global
+  sem me mostrar o comando e pedir confirmação.
+- Se algo já estiver instalado, não reinstale.
+
+Passos:
+1. Descubra o diretório de skills:
+   - Claude Code: ~/.claude/skills/
+   - OpenCode: ~/.agents/skills/
+   - Se não tiver certeza, pergunte antes de continuar.
+2. Clone o repo em <skills>/busca-exata. O diretório precisa se chamar busca-exata.
+   Se já existir, rode `git -C <skills>/busca-exata pull --ff-only`; se houver
+   alterações locais, pare e me avise.
+3. Rode `<skills>/busca-exata/scripts/setup-deps.sh --check`.
+4. Se faltar anyfetch ou a versão for < 0.8:
+   - mostre a URL e o comando que serão executados;
+   - peça minha confirmação;
+   - só então rode `scripts/setup-deps.sh --install`.
+5. Confirme Python 3.8+.
+6. Teste o ranking com o JSON de exemplo do SKILL.md e confirme que sai um ranking.
+7. Me responda com: caminho instalado, versão do anyfetch, versão do Python e
+   resultado do teste. Depois, diga que preciso iniciar uma nova sessão para a
+   skill ser carregada.
+```
+
+Depois de instalar, reinicie a sessão do agente para ele carregar a skill.
+
+## Instalação manual
 
 ```bash
 git clone https://github.com/GanzellaLorenzo/busca-exata.git ~/.claude/skills/busca-exata
