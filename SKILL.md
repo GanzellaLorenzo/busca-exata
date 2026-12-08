@@ -14,7 +14,7 @@ compatibility: >-
   (PowerShell 5.1+).
 metadata:
   author: Lorenzo Ganzella
-  version: "0.3.0"
+  version: "0.4.0"
   repository: https://github.com/GanzellaLorenzo/busca-exata
 ---
 
@@ -89,6 +89,8 @@ Mantenha uma matriz de execução por fonte e variação: URL/controle, páginas
 ### Prioridade de validação
 
 Ordene os candidatos pelo preço de listagem (quando disponível), depois por aderência ao modelo, condição e entrega. Abra em ordem crescente. Pare quando tiver **15 confirmados + 5 validados de reserva**, ou quando a fila acabar. Se o usuário pedir "mais", continue do ponto; se pedir "busca completa", valide toda a fila.
+
+Antes de parar, olhe o próximo candidato da fila: se ele **não tem preço de listagem** ou tem preço **menor que o 15º confirmado**, valide também. Repita até o próximo estar acima do corte ou a fila acabar. Isso evita esconder um anúncio mais barato atrás do limite de 15.
 
 O preço de listagem serve só para ordenar a fila; ele não confirma nada. Se a listagem não trouxer preço, use a posição e os sinais de aderência.
 
