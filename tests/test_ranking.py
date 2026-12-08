@@ -14,6 +14,7 @@ def run(payload):
         [sys.executable, str(SCRIPT)],
         input=json.dumps(payload),
         text=True,
+        encoding="utf-8",
         capture_output=True,
     )
 
