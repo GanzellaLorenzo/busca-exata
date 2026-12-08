@@ -15,6 +15,12 @@ def fail(message):
     raise ValueError(message)
 
 
+def json_default(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    return str(value)
+
+
 def configure_utf8():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -110,7 +116,7 @@ def main():
                 "evidencia": item["evidencia"],
             }
         )
-    json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
+    json.dump(result, sys.stdout, ensure_ascii=False, indent=2, default=json_default)
     print()
 
 

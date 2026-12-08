@@ -82,6 +82,15 @@ class RankingTest(unittest.TestCase):
         self.assertEqual(excluded["motivo"], "pendente")
         self.assertEqual(excluded["detalhes"]["modelo"], "GTX 1080 Ti")
 
+    def test_excluded_with_float_price(self):
+        payload = json.loads(json.dumps(BASE))
+        payload["observacoes"][1]["status"] = "pendente"
+        payload["observacoes"][1]["precos"]["anunciado"] = 1200.0
+        result = run(payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["excluidos"][0]["detalhes"]["precos"]["anunciado"], 1200.0)
+
     def test_requires_canonical_id(self):
         payload = json.loads(json.dumps(BASE))
         payload["observacoes"][0]["id"] = "123"
