@@ -20,8 +20,9 @@ declaradas.
   Não é distribuído neste repositório.
 - **Lightpanda >= 1.0** — navegador headless AGPL-3.0 em
   [github.com/lightpanda-io/browser](https://github.com/lightpanda-io/browser).
-  É **obrigatório para cobertura completa**: lê o DOM da listagem e devolve todos
-  os cartões. O anyfetch sozinho vê ~1/3 dos anúncios.
+  É **obrigatório para cobertura completa na OLX**: lê o DOM da listagem e devolve
+  todos os cartões (o anyfetch sozinho vê ~1/3 dos anúncios na OLX). Para buscas
+  **somente na Amazon Brasil**, o Lightpanda não é necessário.
 - Navegador (Brave DevTools, Playwright ou embutido) é a **alternativa** ao
   Lightpanda; no Windows nativo, use WSL ou um navegador com DevTools.
 

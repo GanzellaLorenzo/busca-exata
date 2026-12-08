@@ -116,7 +116,7 @@ O script chama `anyfetch fetch --format json --fresh --max-chars 200000`, extrai
 ### Paginação
 
 - **OLX:** use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria até a página vir sem anúncios, `new_ads == 0` ou `repeat == true` (há páginas que re-servem a página 1), ou até o limite observado de 25 páginas por recorte. Passe até 10 URLs ao `olx_list.py` por chamada, com 1–2 s entre lotes (um lote por vez). A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7). Se `total` ficar muito abaixo de `counter_total`, tente outra variação, o navegador ou registre a lacuna.
-- **Amazon Brasil:** use `&page=1`, `&page=2`, ... até a página vir sem produtos ou até o cap de 10 páginas por variação. Passe até 5 URLs ao `amazon_list.py` por chamada, com 1–2 s entre lotes.
+- **Amazon Brasil:** use `&page=1`, `&page=2`, ... e **pare na primeira página sem produtos** (ou com contador inconsistente/vazio); mantenha o cap de 10 páginas apenas como teto de segurança, não como critério de parada. Compare `ads` com o contador da página no mesmo fetch. Passe até 5 URLs ao `amazon_list.py` por chamada, com 1–2 s entre lotes.
 - Em 403, 429, 503, challenge ou CAPTCHA, reduza o lote pela metade e dobre a pausa; após dois bloqueios seguidos, pare o recorte, registre a lacuna e não insista.
 - Nunca associe preço a título por proximidade.
 
@@ -156,19 +156,21 @@ anyfetch fetch <url> --format json --fresh            # descrição, disponibili
 - **Amazon Brasil:** valide direto na página do produto em lotes de até 10:
 
 ```bash
-anyfetch fetch https://www.amazon.com.br/dp/<ASIN1> ... --format json --fresh --max-chars 50000
+anyfetch fetch https://www.amazon.com.br/dp/<ASIN1> ... --format json --fresh --max-chars 100000
 ```
 
-O `olx_ad.py` devolve `price`, `pix`, `olx_pay`, `olx_delivery`, `free_shipping`, `condition` e `category_id`, sem expor CEP ou vendedor. Use-o para os campos estruturados; use o anyfetch para a descrição e para conferir o anúncio.
+Na Amazon Brasil, uma página de produto pode ter dezenas ou centenas de ocorrências de `R$`. Considere como **preço confirmado** exclusivamente o preço do **buybox** (bloco principal de compra, próximo de `Vendido por` / `Enviado pela` / `Em estoque`). Ignore garantia estendida (`Cobrir este produto` / proteção contra danos), parcelas (`Nx de`), preço riscado/de lista, cupons e ofertas de outros vendedores (`Outras opções de compra`). Registre `Prime`, `Vendido por` / `Enviado pela`, disponibilidade (`Em estoque`) e condição do buybox (novo, usado ou recondicionado); se preço, disponibilidade ou condição do buybox não estiverem claros, marque `pendente`.
+
+O `olx_ad.py` devolve `price`, `pix`, `olx_pay`, `olx_delivery`, `free_shipping`, `condition` e `category_id`, sem expor CEP ou vendedor. Use-o para os campos estruturados da OLX; use o anyfetch para a descrição da OLX, para páginas da Amazon (`/dp/<ASIN>`) e para conferir os anúncios.
 
 Registre:
 
-- link direto e ID canônico;
+- link direto e ID canônico (`olx:<dígitos>` ou `amazon:<ASIN>`);
 - título, modelo e configuração;
-- descrição (campo `description` do anyfetch) e sinais de envio/retirada;
-- condição (`novo`, `usado`, `com defeito`, `não informado`);
-- preço do `dataLayer` (`price`), Pix (`pix`) e parcelamento;
-- OLX Pay e Entrega Fácil do `dataLayer` (`olx_pay`, `olx_delivery`, `free_shipping`);
+- descrição (campo `description` do anyfetch na OLX) e sinais de envio/retirada;
+- condição (`novo`, `usado`, `recondicionado`, `com defeito`, `não informado`);
+- preço confirmado (`price` do `dataLayer` na OLX ou preço do buybox na Amazon), Pix (`pix`) e parcelamento;
+- entrega/pagamento: na OLX, OLX Pay e Entrega Fácil do `dataLayer` (`olx_pay`, `olx_delivery`, `free_shipping`); na Amazon, `Prime` e `Vendido por` / `Enviado pela`;
 - local e vendedor, quando acessíveis;
 - disponibilidade e horário da verificação.
 
@@ -266,10 +268,10 @@ Copie e marque:
 - [ ] Briefing respondido ou premissas declaradas
 - [ ] Variações listadas
 - [ ] Todas as páginas acessíveis varridas por variação (até página vazia/cap)
-- [ ] Listagem enumerada com Lightpanda/DOM e total comparado a `counter_total`
-- [ ] Paginação parada em `repeat`/`new_ads == 0`, cap ou fim real
-- [ ] `olx_ad.py` lido para preço, Pix, OLX Pay e entrega
-- [ ] Categorias complementares varridas ou lacuna declarada
+- [ ] Listagem enumerada por fonte: OLX via `olx_list.py` (Lightpanda/DOM, comparado a `counter_total`) e/ou Amazon via `amazon_list.py` (comparado ao contador da página)
+- [ ] Paginação parada no fim real (`repeat`/`new_ads == 0` na OLX; primeira página vazia na Amazon) ou no cap de segurança
+- [ ] Validação por fonte: OLX via `olx_ad.py` (preço, Pix, OLX Pay, entrega) + descrição; Amazon via `/dp/<ASIN>` (`--max-chars 100000`: preço do buybox, Prime, `Vendido por`/`Enviado pela`, condição e estoque)
+- [ ] Categorias complementares da OLX varridas ou lacuna declarada (quando `olx` ativa)
 - [ ] Compatibilidade checada (caixa, defeito, Ti, lote, troca)
 - [ ] PII omitida (sem telefone, CEP ou descrição integral)
 - [ ] Candidatos priorizados e abertos em ordem de preço/aderência
