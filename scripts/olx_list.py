@@ -33,7 +33,7 @@ def parse_html(document):
     return list(ads.values())
 
 
-def fetch(urls, lightpanda):
+def fetch(urls, lightpanda, wait_ms):
     if not shutil.which(lightpanda) and not os.path.isfile(lightpanda):
         raise RuntimeError(
             "lightpanda não encontrado. macOS: "
@@ -41,11 +41,10 @@ def fetch(urls, lightpanda):
             "Linux: https://github.com/lightpanda-io/browser/releases. "
             "Windows: use WSL ou um navegador com DevTools."
         )
-    proc = subprocess.run(
-        [lightpanda, "fetch", *urls, "--dump", "html", "--json"],
-        capture_output=True,
-        text=True,
-    )
+    command = [lightpanda, "fetch", *urls, "--dump", "html", "--json"]
+    if wait_ms > 0:
+        command += ["--wait-ms", str(wait_ms)]
+    proc = subprocess.run(command, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip()[:800])
     data = json.loads(proc.stdout)
@@ -69,6 +68,12 @@ def main():
         metavar="PATH",
         help="Lê HTML local em vez de buscar (útil para testes).",
     )
+    parser.add_argument(
+        "--wait-ms",
+        type=int,
+        default=2000,
+        help="Espera o DOM carregar antes do dump (padrão: 2000 ms).",
+    )
     parser.add_argument("--pretty", action="store_true", help="JSON indentado.")
     args = parser.parse_args()
 
@@ -86,7 +91,25 @@ def main():
             for ad in found:
                 ads.setdefault(ad["id"], ad)
     else:
-        for result in fetch(args.urls, args.lightpanda):
+        results = fetch(args.urls, args.lightpanda, args.wait_ms)
+        # Uma página pode voltar vazia por corrida de carregamento; tenta de novo sozinha.
+        for attempt in range(2):
+            empty = [result for result in results if not parse_html(result.get("content") or "")]
+            if not empty:
+                break
+            retry_urls = [result.get("url") for result in empty if result.get("url")]
+            if not retry_urls:
+                break
+            try:
+                retried = fetch(retry_urls, args.lightpanda, max(args.wait_ms, 3000))
+            except RuntimeError:
+                break
+            by_url = {result.get("url"): result for result in results}
+            for result in retried:
+                by_url[result.get("url")] = result
+            results = list(by_url.values())
+
+        for result in results:
             found = parse_html(result.get("content") or "")
             pages.append(
                 {
