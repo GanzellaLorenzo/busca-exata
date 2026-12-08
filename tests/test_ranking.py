@@ -89,6 +89,27 @@ class RankingTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("olx:<digitos>", result.stderr)
 
+    def test_rejects_non_olx_domain(self):
+        payload = json.loads(json.dumps(BASE))
+        payload["observacoes"][0]["url"] = "https://sp.mercadolivre.com.br/anuncio/gtx-1080-ti-123"
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("OLX", result.stderr)
+
+    def test_requires_id_matching_url(self):
+        payload = json.loads(json.dumps(BASE))
+        payload["observacoes"][0]["url"] = "https://sp.olx.com.br/anuncio/gtx-1080-ti-999"
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("não confere", result.stderr)
+
+    def test_rejects_listing_url(self):
+        payload = json.loads(json.dumps(BASE))
+        payload["observacoes"][0]["url"] = "https://www.olx.com.br/anuncios/gtx-1080-ti"
+        result = run(payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("terminar no ID", result.stderr)
+
     def test_rejects_duplicate_timestamp(self):
         payload = json.loads(json.dumps(BASE))
         payload["observacoes"].append(dict(payload["observacoes"][0]))

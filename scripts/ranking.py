@@ -21,6 +21,20 @@ def configure_utf8():
             stream.reconfigure(encoding="utf-8")
 
 
+def validate_olx_url(key, url):
+    parsed_url = urlparse(url)
+    host = (parsed_url.hostname or "").lower()
+    if parsed_url.scheme not in ("http", "https") or not host or "..." in url or "…" in url:
+        fail("URL completa obrigatória: " + key)
+    if host != "olx.com.br" and not host.endswith(".olx.com.br"):
+        fail("URL deve ser de anúncio da OLX: " + key)
+    match = re.search(r"-(\d+)/?$", parsed_url.path)
+    if not match:
+        fail("URL deve terminar no ID do anúncio: " + key)
+    if match.group(1) != key.split(":", 1)[1]:
+        fail("ID não confere com a URL: " + key)
+
+
 def main():
     data = json.load(sys.stdin, parse_float=Decimal)
     criterion = data.get("criterio")
@@ -57,9 +71,7 @@ def main():
             excluded.append({"id": key, "motivo": item["status"], "detalhes": item})
             continue
         url = item.get("url", "")
-        parsed_url = urlparse(url)
-        if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc or "..." in url or "…" in url:
-            fail("URL completa obrigatória: " + key)
+        validate_olx_url(key, url)
         if not isinstance(item.get("modelo"), str) or not item["modelo"].strip():
             fail("modelo obrigatório: " + key)
         if not isinstance(item.get("evidencia"), str) or not item["evidencia"].strip():
