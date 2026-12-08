@@ -1,14 +1,15 @@
 # busca-exata
 
-Agent Skill para pesquisar ofertas na OLX, validar anúncios e ranquear pelo
-menor preço verificado — com cobertura e limitações declaradas.
+Agent Skill para pesquisar ofertas na **OLX** e na **Amazon Brasil**, validar
+anúncios e ranquear pelo menor preço verificado — com cobertura e limitações
+declaradas.
 
 ## O que ela faz
 
-1. Confirma o escopo do pedido (produto, especificação e se aceita entrega/OLX Pay).
-2. Gera variações de busca e enumera listagens com Lightpanda/DOM (não só Markdown).
-3. Deduplica anúncios pelo ID da OLX e valida em ordem de prioridade com `olx_ad.py` (dataLayer: preço, Pix, OLX Pay, Entrega Fácil) + `anyfetch` (descrição).
-4. Roda `scripts/ranking.py` para produzir um ranking auditável por preço.
+1. Confirma o escopo do pedido (fontes selecionadas, produto, especificação e, na OLX, entrega/OLX Pay).
+2. Gera variações de busca e enumera listagens (Lightpanda/DOM na OLX via `scripts/olx_list.py`; `anyfetch` na Amazon Brasil via `scripts/amazon_list.py`).
+3. Deduplica ofertas pelo ID canônico (`olx:<dígitos>` ou `amazon:<ASIN>`) e valida em ordem de prioridade: na OLX com `olx_ad.py` (dataLayer: preço, Pix, OLX Pay, Entrega Fácil) + `anyfetch` (descrição); na Amazon Brasil com `anyfetch` direto na página `/dp/<ASIN>`.
+4. Roda `scripts/ranking.py` para produzir um ranking auditável por preço (unificado quando várias fontes são consultadas).
 5. Entrega um **top 15** confirmado, com opção de validar mais, além de cobertura, pendências e horário.
 
 ## Requisitos
@@ -122,13 +123,15 @@ também conecta o anyfetch aos harnesses detectados.
 
 ## Uso
 
-Por comando (quando o harness suporta):
+Por comando (quando o harness suporta), aceitando a(s) fonte(s) como argumento (`olx`, `amazon`, ou `olx, amazon`; padrão: `olx`):
 
 ```text
 /busca-exata uma GTX 1080 Ti usada, até R$ 1.500, com entrega
+/busca-exata amazon RTX 4060 8GB
+/busca-exata olx, amazon RTX 4060 8GB
 ```
 
-Ou em linguagem natural: “acha o menor preço de um kit DDR4 2x8 na OLX”.
+Ou em linguagem natural: “acha o menor preço de um kit DDR4 2x8 na OLX e na Amazon”.
 
 Exemplos de pedido que ajudam: informe a configuração exata (ex.: `2x8 GB`,
 não só “16 GB”), a condição desejada e o teto de orçamento. Condição e cidade
@@ -141,9 +144,10 @@ Entrega/OLX Pay é confirmada no início (padrão: sim).
 - **Categorias por estado** (`.../estado-<uf>`); regiões e cidades costumam repetir o estado.
 - **Buscadores** com `--site olx.com.br --page N`, para descobrir URLs.
 - **Paginação** com `?o=1..N` até a página vir vazia; o limite observado é 25 páginas por recorte.
-- **Enumeração com Lightpanda** via `scripts/olx_list.py`: lê o DOM e devolve `ads` (id, url, title) e `pages` com `counter_total`, `new_ads` e `repeat`. 4 páginas de RTX 3060 deram 160–162 cartões em 2,4–5,6 s. O anyfetch sozinho via 52 de 162.
-- **Validação estruturada** com `scripts/olx_ad.py`: lê o `dataLayer` e devolve `price`, `pix`, `olx_pay`, `olx_delivery`, `free_shipping`, `condition`. 10 anúncios em ~2,6 s.
-- **Validação de descrição/risco** com `anyfetch fetch --fresh`; preço confirmado só na página do anúncio.
+- **Enumeração com Lightpanda (OLX)** via `scripts/olx_list.py`: lê o DOM e devolve `ads` (id, url, title) e `pages` com `counter_total`, `new_ads` e `repeat`. 4 páginas de RTX 3060 deram 160–162 cartões em 2,4–5,6 s. O anyfetch sozinho via 52 de 162.
+- **Enumeração com anyfetch (Amazon Brasil)** via `scripts/amazon_list.py`: lê `/s?k=<consulta>&page=N` diretamente com `anyfetch` (sem Lightpanda) e devolve `ads` (`amazon:<ASIN>`, URL canônica `/dp/<ASIN>`, título e `list_price` quando disponível). No teste de RTX 4060, 1 página devolveu 48 de 48 ASINs únicos em ~2 s.
+- **Validação estruturada (OLX)** com `scripts/olx_ad.py`: lê o `dataLayer` e devolve `price`, `pix`, `olx_pay`, `olx_delivery`, `free_shipping`, `condition`. 10 anúncios em ~2,6 s.
+- **Validação de descrição/risco e páginas da Amazon** com `anyfetch fetch --fresh`; preço confirmado só na página do anúncio/produto.
 - **Ranking** por um único critério (`anunciado`, `pix` ou `total`), gerado por código.
 - **Top 15**: a tabela mostra até 15 confirmadas; se houver mais, a skill diz quantas ficaram de fora e quantas candidatas ainda não foram validadas. "Quero mais" continua a fila; "busca completa" valida todas. Antes de parar, valida qualquer candidato sem preço de listagem ou com preço abaixo do 15º confirmado.
 
@@ -214,4 +218,4 @@ inclui o binário nem é afiliado ao projeto. Veja
 
 MIT. Veja [LICENSE](LICENSE).
 
-OLX é marca da OLX Brasil. Este projeto não é afiliado à OLX.
+OLX é marca da OLX Brasil. Amazon é marca da Amazon.com, Inc. Este projeto não é afiliado à OLX nem à Amazon.

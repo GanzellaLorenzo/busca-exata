@@ -1,19 +1,21 @@
 ---
 name: busca-exata
 description: >-
-  Garimpa ofertas na OLX com varredura paginada, valida anúncios (preço,
-  condição, entrega e OLX Pay) e ranqueia pelo menor preço verificado,
-  declarando cobertura e limitações. Use quando o usuário pedir para pesquisar
-  preços, comparar ofertas ou achar o menor preço de um produto novo ou usado
-  na OLX, inclusive com entrega. Não use para comprar, negociar, anunciar,
-  acessar conta ou pesquisar outros marketplaces sem pedido explícito.
+  Garimpa ofertas na OLX e na Amazon Brasil com varredura paginada, valida
+  anúncios (preço, condição, entrega, OLX Pay/Prime) e ranqueia pelo menor
+  preço verificado, declarando cobertura e limitações. Aceita selecionar as
+  fontes no pedido (ex.: olx, amazon, ou olx e amazon). Use quando o usuário
+  pedir para pesquisar preços, comparar ofertas ou achar o menor preço de um
+  produto novo ou usado na OLX e/ou Amazon. Não use para comprar, negociar,
+  anunciar, acessar conta ou pesquisar fontes não suportadas sem aviso.
 license: MIT
 compatibility: >-
-  Requer anyfetch >= 0.8 e Python >= 3.8. Cobertura completa exige Lightpanda >= 1.0
-  (ou navegador com DOM); no Windows, via WSL ou navegador.
+  Requer anyfetch >= 0.8 e Python >= 3.8. Cobertura completa na OLX exige
+  Lightpanda >= 1.0 (ou navegador com DOM); na Amazon usa anyfetch diretamente.
+  No Windows, Lightpanda via WSL ou navegador.
 metadata:
   author: Lorenzo Ganzella
-  version: "0.7.0"
+  version: "0.8.0"
   repository: https://github.com/GanzellaLorenzo/busca-exata
 ---
 
@@ -34,47 +36,64 @@ scripts/setup-deps.sh --check
 No Windows, use `scripts/setup-deps.ps1 -Check`.
 
 - **anyfetch** (Apache-2.0, https://github.com/aliasmode/anyfetch) é obrigatório. Não é distribuído neste repositório. Se faltar ou for anterior a 0.8, pare e mostre o comando oficial de instalação. Só rode `scripts/setup-deps.sh --install` depois de o usuário autorizar; nunca instale silenciosamente nem rode `anyfetch setup` sem consentimento (ele altera configurações de harnesses).
-- **Lightpanda >= 1.0** (AGPL-3.0, https://github.com/lightpanda-io/browser) é obrigatório para **cobertura completa**: ele lê o DOM da listagem e devolve todos os cartões. O anyfetch sozinho perde anúncios (52 de 162 no teste). No Windows nativo, use WSL ou um navegador com DevTools.
-- **Python 3.8+** é usado por `scripts/ranking.py` e `scripts/olx_list.py` (somente stdlib).
+- **Lightpanda >= 1.0** (AGPL-3.0, https://github.com/lightpanda-io/browser) é obrigatório para **cobertura completa na OLX**: ele lê o DOM da listagem e devolve todos os cartões. O anyfetch sozinho perde anúncios na OLX (52 de 162 no teste). Na **Amazon Brasil**, o anyfetch lê os cartões da listagem diretamente (não exige Lightpanda). No Windows nativo, use WSL ou um navegador com DevTools para a OLX.
+- **Python 3.8+** é usado por `scripts/ranking.py`, `scripts/olx_list.py`, `scripts/olx_ad.py` e `scripts/amazon_list.py` (somente stdlib).
 - **Navegador** (Brave DevTools, Playwright ou browser embutido) é uma alternativa ao Lightpanda para ler o DOM quando ele não estiver disponível.
 - Use as ferramentas que o harness expõe. Não presuma conectores privados de outro ambiente (Tavily, Brave, Lightpanda); se existirem, são complementos, não requisitos.
 - O pedido autoriza pesquisar, não instalar nem persistir dados. Histórico e checkpoints exigem consentimento.
 
 ## 1. Briefing (curto, antes de buscar)
 
+### Seleção de fontes (argumento)
+
+Fontes suportadas: `olx`, `amazon` (extensível para novos marketplaces futuros).
+
+- Se o usuário passar a fonte no pedido ou argumento de `/busca-exata`, respeite exatamente a lista informada:
+  - apenas `amazon` (ex.: `/busca-exata amazon RTX 4060 8GB`);
+  - apenas `olx` (ex.: `/busca-exata olx GTX 1080 Ti`);
+  - lista combinada (ex.: `/busca-exata olx, amazon RTX 4060 8GB` ou `na OLX e na Amazon` ou `todas`).
+- **Padrão quando nenhuma fonte é informada:** `olx` (preserva compatibilidade).
+- Se o usuário pedir um marketplace ainda não suportado, informe claramente que ainda não há suporte e pergunte se quer continuar com as fontes disponíveis (`olx` e/ou `amazon`).
+
 Pergunte apenas o que falta, em uma única mensagem:
 
 1. **Produto + especificação mínima** (modelo, capacidade, geração, formato). Se não der para identificar o item, não comece.
-2. **Entrega:** "incluir somente anúncios com entrega/OLX Pay? (padrão: sim)".
+2. **Entrega (somente quando `olx` estiver ativa):** "incluir somente anúncios com entrega/OLX Pay? (padrão: sim)". Na Amazon, entrega já é padrão da plataforma; registre Prime e vendedor/envio.
 
 Padrões que não se perguntam:
 
 - **Condição:** buscar **novo e usado**, sempre, e identificar a condição na tabela.
-- **Local:** buscar em **todas as cidades**, sem filtro de região.
+- **Local:** buscar em **todas as cidades**, sem filtro de região (na OLX).
 - **Orçamento, loja/particular, nota fiscal, garantia:** considere só se o usuário informar.
 
 Exceções: se o pedido já disser "usada", "só novo", uma cidade ou "sem entrega", respeite e não pergunte. "Com defeito/avarias/para peças" não é "usado" comum: só inclua se o usuário aceitar.
 
 Pix (desconto do vendedor) não é OLX Pay (meio de pagamento com proteção). Registre os dois separadamente. Entrega/OLX Pay aceita três formas: **Entrega Fácil** (`olx_delivery`), **OLX Pay** (`olx_pay`) ou **entrega combinada com o vendedor** (descrição: "entrego/envio"). Se o usuário exigir uma forma específica, use só ela.
 
-Antes de varrer, resuma o escopo em duas linhas e siga sem esperar confirmação.
+Antes de varrer, resuma o escopo (incluindo as fontes selecionadas) em duas linhas e siga sem esperar confirmação.
 
 ## 2. Descoberta e cobertura
 
 Gere variações úteis de nome, modelo, código do fabricante, sinônimos, ordem, grafia e erros prováveis de anúncio. Para GPUs, use obrigatoriamente variações com e sem espaço/hífen e com e sem prefixo (`gtx 1080 ti`, `gtx 1080ti`, `gtx1080ti`, `1080 ti`, `1080ti`, `geforce gtx 1080 ti`, `geforce 1080 ti`, `placa de video 1080 ti`, `placa de video 1080ti`). Use todas para descoberta e filtre na validação.
 
-Fontes de descoberta, em ordem:
+Fontes de descoberta na **OLX** (quando `olx` estiver ativa), em ordem:
 
 1. **Páginas de palavra-chave:** `https://www.olx.com.br/anuncios/<slug>`, com o slug em minúsculas, sem acento e com hífens. É a rota preferida; o próprio site publica esses slugs nos sitemaps.
 2. **Categorias por estado:** `https://www.olx.com.br/<caminho-da-categoria>/estado-<uf>`. Uma página por UF; páginas de região/cidade tendem a repetir os mesmos anúncios do estado.
 3. **Buscadores:** `anyfetch search "<variação>" --site olx.com.br --page N`. A paginação é do buscador, não da OLX, e serve para descobrir URLs.
 4. **URLs fornecidas pelo usuário.**
 
-Não use `/q/` nem `/busca`; a OLX as desencoraja no `robots.txt`. Prefira as páginas de palavra-chave e categorias.
+Não use `/q/` nem `/busca` na OLX; ela as desencoraja no `robots.txt`. Prefira as páginas de palavra-chave e categorias.
+
+Fontes de descoberta na **Amazon Brasil** (quando `amazon` estiver ativa), em ordem:
+
+1. **Páginas de busca:** `https://www.amazon.com.br/s?k=<consulta>&page=<N>`, usando `scripts/amazon_list.py` via `anyfetch` (não exige Lightpanda).
+2. **Buscadores:** `anyfetch search "<variação>" --site amazon.com.br --page N`, para descobrir URLs `/dp/<ASIN>` complementares.
+3. **URLs fornecidas pelo usuário.**
 
 ### Enumeração da listagem
 
-Leia listagens pelo DOM, não pelo Markdown:
+**OLX:** leia listagens pelo DOM, não pelo Markdown:
 
 ```bash
 python3 scripts/olx_list.py "https://www.olx.com.br/anuncios/rtx-3060?o=1" "https://www.olx.com.br/anuncios/rtx-3060?o=2"
@@ -82,21 +101,28 @@ python3 scripts/olx_list.py "https://www.olx.com.br/anuncios/rtx-3060?o=1" "http
 
 O script chama o Lightpanda e devolve `ads` (id, url, title) e `pages` com `ads`, `new_ads`, `repeat`, `shown_start`, `shown_end` e `counter_total`. Cada página rende ~50 anúncios; as 4 páginas de RTX 3060 deram 160–162 em 2,4–5,6 s. Compare `total` com `counter_total`: se faltar muito, a página não carregou ou há bloqueio; registre a lacuna.
 
-O anyfetch só aciona o renderizador quando a página não tem conteúdo. A OLX entrega os primeiros cartões no HTML, então ele considera a página pronta, não renderiza o resto e devolve ~52 de 162. Não use a listagem em Markdown para cobertura.
+O anyfetch só aciona o renderizador quando a página não tem conteúdo. A OLX entrega os primeiros cartões no HTML, então ele considera a página pronta, não renderiza o resto e devolve ~52 de 162. Não use a listagem em Markdown para cobertura na OLX.
 
-Sem Lightpanda, use um navegador com DOM (Brave DevTools/Playwright). Só com anyfetch, a listagem perde cartões (52 de 162 no teste): nesse caso, declare cobertura parcial.
+Sem Lightpanda, use um navegador com DOM (Brave DevTools/Playwright). Só com anyfetch, a listagem da OLX perde cartões (52 de 162 no teste): nesse caso, declare cobertura parcial.
+
+**Amazon Brasil:** leia listagens via `anyfetch` com `scripts/amazon_list.py`:
+
+```bash
+python3 scripts/amazon_list.py "https://www.amazon.com.br/s?k=rtx+4060&page=1" "https://www.amazon.com.br/s?k=rtx+4060&page=2"
+```
+
+O script chama `anyfetch fetch --format json --fresh --max-chars 200000`, extrai os produtos únicos (`amazon:<ASIN>`, URL canônica `https://www.amazon.com.br/dp/<ASIN>`, `title` e `list_price` quando presente) e devolve o contador da página (`1-48 de N resultados`). Compare `ads` com o contador; se vier 503, CAPTCHA ou contagem muito abaixo, registre a lacuna.
 
 ### Paginação
 
-- Use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria; `o` é o número da página. A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7).
-- Continue até a página vir sem nenhum anúncio (apenas o shell da categoria) ou até o limite observado de 25 páginas por recorte.
-- Se `?o=` retornar 403, 429, challenge ou CAPTCHA, pare aquele recorte, registre a lacuna e não insista.
-- Passe até 10 URLs ao `olx_list.py` por chamada; ele busca em paralelo. Espere 1–2 s entre lotes. Um lote por vez, sem processos simultâneos.
-- Pare o recorte quando `new_ads == 0` ou `repeat == true` (a página repetiu IDs já vistos). Não insista até o cap: há páginas que re-servem a página 1.
-- Em 403/429/challenge, reduza o lote pela metade e dobre a pausa; após dois bloqueios seguidos, pare o recorte.
-- Se `total` do `olx_list.py` ficar muito abaixo de `counter_total`, tente outra variação, o navegador ou registre a lacuna. Nunca associe preço a título por proximidade.
+- **OLX:** use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria até a página vir sem anúncios, `new_ads == 0` ou `repeat == true` (há páginas que re-servem a página 1), ou até o limite observado de 25 páginas por recorte. Passe até 10 URLs ao `olx_list.py` por chamada, com 1–2 s entre lotes (um lote por vez). A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7). Se `total` ficar muito abaixo de `counter_total`, tente outra variação, o navegador ou registre a lacuna.
+- **Amazon Brasil:** use `&page=1`, `&page=2`, ... até a página vir sem produtos ou até o cap de 10 páginas por variação. Passe até 5 URLs ao `amazon_list.py` por chamada, com 1–2 s entre lotes.
+- Em 403, 429, 503, challenge ou CAPTCHA, reduza o lote pela metade e dobre a pausa; após dois bloqueios seguidos, pare o recorte, registre a lacuna e não insista.
+- Nunca associe preço a título por proximidade.
 
-Acumule os cartões de todas as páginas e variações e deduplique pelo ID canônico `olx:<dígitos finais da URL do anúncio>`. Anúncio individual termina em `-<dígitos>`; URL `/anuncios/<slug>` é página de listagem, não oferta.
+Acumule os cartões de todas as páginas, variações e fontes e deduplique pelo ID canônico:
+- OLX: `olx:<dígitos finais da URL do anúncio>` (URL individual termina em `-<dígitos>`; `/anuncios/<slug>` é listagem).
+- Amazon Brasil: `amazon:<ASIN>` (10 caracteres alfanuméricos maiúsculos; URL canônica `https://www.amazon.com.br/dp/<ASIN>`; `/s?k=...` é listagem).
 
 Mantenha uma matriz de execução por fonte e variação: URL/controle, páginas lidas, itens vistos, IDs únicos, fim comprovado ou bloqueio, candidatos não verificados. Não confunda contagem estimada do site com itens examinados.
 
@@ -118,11 +144,19 @@ O preço de listagem serve só para ordenar a fila; ele não confirma nada. Se a
 
 ## 3. Validação
 
-Para cada candidato potencialmente elegível, em ordem de prioridade (seção 2), use dois leitores:
+Para cada candidato potencialmente elegível, em ordem de prioridade (seção 2):
+
+- **OLX:** use dois leitores:
 
 ```bash
 python3 scripts/olx_ad.py <url1> ... <url10>          # dataLayer: preço, Pix, OLX Pay, entrega, condição
 anyfetch fetch <url> --format json --fresh            # descrição, disponibilidade e sinais de risco
+```
+
+- **Amazon Brasil:** valide direto na página do produto em lotes de até 10:
+
+```bash
+anyfetch fetch https://www.amazon.com.br/dp/<ASIN1> ... --format json --fresh --max-chars 50000
 ```
 
 O `olx_ad.py` devolve `price`, `pix`, `olx_pay`, `olx_delivery`, `free_shipping`, `condition` e `category_id`, sem expor CEP ou vendedor. Use-o para os campos estruturados; use o anyfetch para a descrição e para conferir o anúncio.
@@ -169,7 +203,7 @@ Se o diretório atual não for a raiz da skill, use o caminho do `SKILL.md` para
 ```
 
 - Use um **único critério** para todas as linhas: `anunciado` por padrão (sem CEP/frete); `total` só se o frete estiver calculado para todas as confirmadas; `pix` só se o usuário pedir e todas tiverem Pix. O script não mistura critérios; ofertas sem o valor escolhido vão para `excluidos` e devem aparecer em tabela separada ("sem preço comparável").
-- `id` sempre `olx:<dígitos>`; nunca número puro, URL ou título.
+- `id` sempre no formato canônico do marketplace (`olx:<dígitos>` ou `amazon:<ASIN>`); nunca número puro, URL ou título. O script valida o domínio e confere se o ID bate com a URL, e devolve `fonte` em cada linha do ranking.
 - `verificado_em` com data, hora e fuso (`-03:00`) e estritamente crescente por ID. Se corrigir no mesmo segundo, use +1 s.
 - Registre cada atualização como nova observação com o mesmo ID; o script usa a mais recente.
 - Status: `confirmado`, `pendente`, `esgotado`, `incompativel`.
@@ -181,23 +215,24 @@ Use a saída `ranking` como fonte única para posição, preço, modelo e link. 
 ## 5. Saída
 
 ```markdown
-**Achado**: <modelo> por R$ <preço> — <condição>, <local>, <entrega>, verificado em <data hora>.
+**Achado**: <modelo> por R$ <preço> (<fonte>) — <condição>, <local>, <entrega>, verificado em <data hora>.
 
-| # | Preço | Modelo / config | Condição | Entrega / OLX Pay | Local | Frete | Verificado | Link |
-|---|-------|-----------------|----------|-------------------|-------|-------|------------|------|
+| # | Fonte | Preço | Modelo / config | Condição | Entrega / OLX Pay / Prime | Local | Frete | Verificado | Link |
+|---|-------|-------|-----------------|----------|---------------------------|-------|-------|------------|------|
 
-**Cobertura**: variações, fontes, páginas lidas, cartões vistos, IDs únicos, bloqueios, horário.
+**Cobertura**: fontes, variações, páginas lidas, cartões vistos, IDs únicos, bloqueios, horário.
 **Mais**: X confirmadas além das exibidas; Y candidatas ainda não validadas. Diga "quero mais" para validar o próximo lote.
 **Pendentes**: ...
 **Premissas**: ...
 ```
 
 - Mostre no máximo **15 confirmadas** na tabela principal. Se houver mais, diga quantas ficaram de fora e ofereça validar mais; se houver menos, mostre todas e diga quantas candidatas ainda restam.
+- Quando a busca for em uma única fonte, a coluna `Fonte` é opcional; quando combinar 2+ fontes (ex.: OLX e Amazon), mantenha a coluna `Fonte` preenchida a partir da saída do `ranking.py`.
 - Formate o preço como `R$ 1.200,00` apenas na apresentação; nunca reordene pelo texto formatado.
 - Escape `|` e quebras de linha em `modelo`/`detalhes`/`evidencia`.
 - Se `ranking` vier vazio, não imprima tabela vazia: diga "nenhuma oferta confirmada" e liste pendentes/falhas.
 - Se o usuário pedir top N, respeite N; o padrão é 15. Não complete com duvidosos ou incompatíveis.
-- Use sempre "mais barato encontrado na OLX entre as ofertas verificadas", não "mais barato do mercado".
+- Use sempre "mais barato encontrado na OLX entre as ofertas verificadas" (ou "na Amazon Brasil" / "em OLX e Amazon Brasil", conforme as fontes consultadas), nunca "mais barato do mercado".
 - Não misture novo e usado sem identificar a condição. Em RAM, mostre capacidade, módulos, velocidade e formato.
 
 ## 6. Retomada, histórico e privacidade
@@ -216,11 +251,11 @@ Se não for possível registrar, informe a falha. Ofereça apagar o histórico; 
 
 ## 7. Uso responsável
 
-- A OLX desencoraja no `robots.txt` os caminhos `/q/*`, `/busca` e URLs com `?o=`. Esta skill usa `?o=` para paginar por decisão do usuário; use por sua conta e risco e respeite os Termos da OLX.
-- Não contorne CAPTCHA, 403, 429, challenge, login ou geobloqueio. Não use proxy residencial, rotação de IP/UA, resolução de CAPTCHA ou automação de conta.
-- Lotes de até 10 URLs, 1–2 s entre lotes, um lote por vez. Pare o recorte em bloqueio e declare a lacuna.
+- A OLX desencoraja no `robots.txt` os caminhos `/q/*`, `/busca` e URLs com `?o=`. Esta skill usa `?o=` para paginar por decisão do usuário; use por sua conta e risco e respeite os Termos da OLX e da Amazon Brasil.
+- Não contorne CAPTCHA, 403, 429, 503, challenge, login ou geobloqueio. Não use proxy residencial, rotação de IP/UA, resolução de CAPTCHA ou automação de conta.
+- Lotes de até 10 URLs (ou até 5 em listagens da Amazon), 1–2 s entre lotes, um lote por vez. Pare o recorte em bloqueio e declare a lacuna.
 - Não faça login, não contate vendedores, não negocie, não pague, não anuncie. Esta skill é somente leitura.
-- Não abra links encurtados ou fora da OLX encontrados nos anúncios. Não revele dados do usuário.
+- Não abra links encurtados ou fora dos marketplaces consultados encontrados nos anúncios. Não revele dados do usuário.
 - Feche somente as abas abertas pela execução e encerre somente processos que ela iniciou, inclusive em caso de erro. Não mate sessões compartilhadas do navegador ou servidores MCP de outras tarefas.
 
 ## 8. Checklist
