@@ -19,7 +19,7 @@ jobs:
       - name: Syntax check
         run: |
           bash -n scripts/setup-deps.sh
-          python -m py_compile scripts/ranking.py
+          python -m py_compile scripts/ranking.py scripts/olx_list.py
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate SKILL.md frontmatter
