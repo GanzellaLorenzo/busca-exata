@@ -119,7 +119,7 @@ Entrega/OLX Pay é confirmada no início (padrão: sim).
 - **Categorias por estado** (`.../estado-<uf>`); regiões e cidades costumam repetir o estado.
 - **Buscadores** com `--site olx.com.br --page N`, para descobrir URLs.
 - **Paginação** com `?o=1..N` até a página vir vazia; o limite observado é 25 páginas por recorte. As páginas são buscadas em lotes de até 10, em paralelo pelo anyfetch (~1–2 s por lote).
-- **Validação priorizada**: abre os candidatos em ordem de preço de listagem/aderência até formar **15 confirmadas + 5 de reserva**; preço confirmado só na página do anúncio.
+- **Validação priorizada**: abre os candidatos em ordem de preço de listagem/aderência até formar **15 confirmadas + 5 de reserva**; preço confirmado só na página do anúncio, lendo `content` + `description` do JSON.
 - **Ranking** por um único critério (`anunciado`, `pix` ou `total`), gerado por código.
 - **Top 15**: a tabela mostra até 15 confirmadas; se houver mais, a skill diz quantas ficaram de fora e quantas candidatas ainda não foram validadas. "Quero mais" continua a fila; "busca completa" valida todas. Antes de parar, valida qualquer candidato sem preço de listagem ou com preço abaixo do 15º confirmado.
 

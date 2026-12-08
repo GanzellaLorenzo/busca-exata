@@ -100,9 +100,10 @@ Para cada candidato potencialmente elegível, em ordem de prioridade (seção 2)
 
 - link direto e ID canônico;
 - título, modelo e configuração;
+- descrição (campo `description` do JSON) e sinais de envio/retirada;
 - condição (`novo`, `usado`, `com defeito`, `não informado`);
 - preço anunciado, Pix, parcelamento, frete;
-- entrega e OLX Pay;
+- entrega e OLX Pay (inclusive o que a `description` disser sobre envio);
 - local e vendedor, quando acessíveis;
 - disponibilidade e horário da verificação.
 
@@ -110,7 +111,7 @@ Valide em lotes de até 10 anúncios: `anyfetch fetch url1 ... url10 --format js
 
 **Preço confirmado só vem da página do anúncio.** Listagem e snippet servem para priorizar, nunca para preencher o preço. Normalize removendo escapes (`R\$ 1\.899` → `1899`); ponto é milhar e vírgula é decimal. Ignore `Nx de`, preço riscado/antigo e cupom. "A partir de", "sob consulta" e "a combinar" viram `pendente` sem preço. No JSON, use números (`1899.00`), nunca `R$ 1.899,00`.
 
-Aceite como evidência mínima título, atributos, preço e disponibilidade da página do anúncio. Use descrição e fotos quando acessíveis. Se a distinção essencial depender da descrição e ela não estiver acessível, marque `pendente` com o motivo; não trate ausência de descrição como incompatibilidade nem infira forma física.
+Aceite como evidência mínima título, atributos, preço, disponibilidade e o campo `description` quando presente. Use descrição e fotos quando acessíveis. Se a descrição disser "não envio", trate como retirada; se disser "envio/entrego", trate como entrega; se não mencionar, `não informado`. Se a distinção essencial depender da descrição e ela não estiver acessível, marque `pendente` com o motivo; não trate ausência de descrição como incompatibilidade nem infira forma física.
 
 Os campos padronizados da OLX são preenchidos pelo anunciante e podem estar errados ou não ter a opção exata. Se título e descrição identificarem o produto com clareza, uma divergência isolada não impede o ranking; registre-a. Mantenha pendente se a identidade do item ou um requisito essencial continuar incerto.
 
