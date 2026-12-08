@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Syntax check
+        run: |
+          bash -n scripts/setup-deps.sh
+          python -m py_compile scripts/ranking.py
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate SKILL.md frontmatter
+        run: |
+          python - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("SKILL.md")
+          text = path.read_text(encoding="utf-8")
+          match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+          assert match, "frontmatter ausente"
+          fm = match.group(1)
+          assert f"name: {path.parent.name}" in fm, "name deve bater com o diretório"
+          for key in ("description:", "license:", "compatibility:", "metadata:"):
+              assert key in fm, f"campo ausente: {key}"
+          desc = re.search(r"^description:\s*(.*?)(?=^\w[\w-]*:)", fm, re.S | re.M)
+          assert desc, "description ausente"
+          desc = " ".join(desc.group(1).split())
+          assert 20 <= len(desc) <= 1024, "description fora do limite"
+          assert len(text.splitlines()) < 500, "SKILL.md acima de 500 linhas"
+          print("SKILL.md OK")
+          PY
+      - name: Validate evals
+        run: |
+          python - <<'PY'
+          import json
+          import pathlib
+
+          lines = pathlib.Path("evals/cases.jsonl").read_text(encoding="utf-8").splitlines()
+          assert lines, "evals vazio"
+          for line in lines:
+              json.loads(line)
+          print(f"evals OK: {len(lines)} casos")
+          PY
