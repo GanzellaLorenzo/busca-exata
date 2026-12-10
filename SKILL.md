@@ -23,7 +23,7 @@ metadata:
 
 Encontre ofertas que atendam ao pedido, investigue variações e apresente o menor preço **encontrado e verificável**, com cobertura e limitações. Não prometa encontrar todas as ofertas existentes.
 
-**O padrão é um top 15 validado**: descubra todas as páginas acessíveis e valide os candidatos em ordem de prioridade até formar 15 ofertas confirmadas, com uma reserva de 5 para cobrir incompatíveis. Entregue o top 15 e diga quantas candidatas ficaram sem validação; se o usuário pedir "mais", continue a fila; se pedir cobertura completa, valide todas. O pedido para pesquisar já autoriza essa investigação; não pergunte se deve verificar os próximos candidatos. Não chame o top 15 de "todos os anúncios".
+**Modo completo é obrigatório quando o usuário diz “tudo”, “completo”, “varrer tudo”, “busca a fundo” ou corrige que a cobertura foi parcial.** Nesse modo, descubra e valide todos os anúncios elegíveis em todos os recortes e variações acessíveis antes de encerrar. Não pare porque já encontrou boas ofertas, porque o trabalho está demorado, porque há candidatos suficientes para um top, nem por conveniência ou por limite artificial. Dê atualizações de progresso e continue até terminar ou até uma barreira concreta da fonte/ferramenta. Se houver bloqueio, continue todas as combinações que ainda funcionam e declare precisamente as lacunas. Pedidos sem exigência de completude mantêm o padrão top 15 + 5 reservas.
 
 ## 0. Pré-requisitos e consentimento
 
@@ -115,8 +115,8 @@ O script chama `anyfetch fetch --format json --fresh --max-chars 200000`, extrai
 
 ### Paginação
 
-- **OLX:** use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria até a página vir sem anúncios, `new_ads == 0` ou `repeat == true` (há páginas que re-servem a página 1), ou até o limite observado de 25 páginas por recorte. Passe até 10 URLs ao `olx_list.py` por chamada, com 1–2 s entre lotes (um lote por vez). A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7). Se `total` ficar muito abaixo de `counter_total`, tente outra variação, o navegador ou registre a lacuna.
-- **Amazon Brasil:** use `&page=1`, `&page=2`, ... e **pare na primeira página sem produtos** (ou com contador inconsistente/vazio); mantenha o cap de 10 páginas apenas como teto de segurança, não como critério de parada. Compare `ads` com o contador da página no mesmo fetch. Passe até 5 URLs ao `amazon_list.py` por chamada, com 1–2 s entre lotes.
+- **OLX:** use `?o=1`, `?o=2`, ... na página de palavra-chave ou de categoria. Em modo completo, continue até a página vir sem anúncios, `new_ads == 0` ou `repeat == true` indicar o fim, ou o site bloquear o recorte. O limite observado de 25 páginas não é teto de parada: prossiga se a paginação continuar retornando anúncios novos. Pare somente o recorte afetado quando `new_ads == 0` ou `repeat == true`; registre URL, página e lacuna. Isso não encerra as outras variações, estados ou categorias. Se houver repetição inesperada, confira pelo navegador/DOM e siga nos demais recortes; nunca conclua a busca inteira por um recorte repetido. Passe até 10 URLs ao `olx_list.py` por chamada, com 1–2 s entre lotes (um lote por vez). A OLX desencoraja `?o=` no `robots.txt`; a decisão e o risco são do usuário (seção 7). Se `total` ficar muito abaixo de `counter_total`, tente outra variação, o navegador ou registre a lacuna.
+- **Amazon Brasil:** use `&page=1`, `&page=2`, ... e **pare na primeira página sem produtos** (ou com contador inconsistente/vazio); mantenha o cap de 10 páginas apenas como teto de segurança, não como critério de parada. Compare `ads` com o contador da página no mesmo fetch. Passe até 5 URLs ao `amazon_list.py` por chamada, com 1–2 s entre lotes. Em modo completo, continue a paginação nova até o fim real ou bloqueio; não pare por já ter candidatos suficientes.
 - Em 403, 429, 503, challenge ou CAPTCHA, reduza o lote pela metade e dobre a pausa; após dois bloqueios seguidos, pare o recorte, registre a lacuna e não insista.
 - Nunca associe preço a título por proximidade.
 
@@ -129,14 +129,14 @@ Mantenha uma matriz de execução por fonte e variação: URL/controle, páginas
 ### Cobertura de fontes
 
 - Os **slugs de palavra-chave são obrigatórios**; eles pegam anúncios que a categoria não mostra.
-- `placas-de-video` sozinha **não cobre todas as GPUs**: parte dos anúncios fica em `pecas-de-hardware` e `computadores-e-desktops`. Se o usuário pedir cobertura completa, varra também essas categorias por UF (com cap e declaração de lacuna); se não, registre o que ficou de fora.
-- `pecas-de-hardware` tem ~45 mil anúncios/917 páginas; varrer tudo é caro. Priorize os slugs e declare a lacuna de categoria.
+- `placas-de-video` sozinha **não cobre todas as GPUs**: parte dos anúncios fica em `pecas-de-hardware` e `computadores-e-desktops`. Em modo completo, varra as três categorias por UF e continue a paginação até o fim real ou bloqueio; não substitua a cobertura por prioridade em slugs.
+- `pecas-de-hardware` tem ~45 mil anúncios/917 páginas; em modo completo, percorra as páginas acessíveis por estado, deduplique IDs e examine todos os títulos potencialmente relacionados a GPU. Não encerre por custo ou demora.
 - Registre o `counter_total` de cada página no mesmo fetch e o horário. Contadores mudam ao vivo; uma diferença de 1–2 pode ser drift, não falha.
-- O cap observado é de 25 páginas por recorte; o que passa disso é lacuna declarada, não “fim dos resultados”.
+- Em modo completo, páginas acima de 25 não são automaticamente lacuna nem motivo para parar. Enumere páginas novas até o fim real ou bloqueio. Contadores estimados não substituem a conferência das páginas e IDs efetivamente lidos.
 
 ### Prioridade de validação
 
-Ordene os candidatos pelo preço de listagem (quando disponível), depois por aderência ao modelo, condição e entrega. Abra em ordem crescente. Pare quando tiver **15 confirmados + 5 validados de reserva**, ou quando a fila acabar. Se o usuário pedir "mais", continue do ponto; se pedir "busca completa", valide toda a fila.
+Ordene os candidatos pelo preço de listagem (quando disponível), depois por aderência ao modelo, condição e entrega. Abra em ordem crescente. No modo top 15, pare quando tiver **15 confirmados + 5 validados de reserva**, ou quando a fila acabar. No modo completo, valide toda a fila potencialmente elegível; não use limite de tempo, quantidade de ofertas ou conveniência.
 
 Antes de parar, olhe o próximo candidato da fila: se ele **não tem preço de listagem** ou tem preço **menor que o 15º confirmado**, valide também. Repita até o próximo estar acima do corte ou a fila acabar. Isso evita esconder um anúncio mais barato atrás do limite de 15.
 
@@ -244,6 +244,8 @@ Checkpoints (com consentimento) em `${XDG_DATA_HOME:-$HOME/.local/share}/busca-e
 - `estado.json`: pedido, variações, critério, páginas concluídas, status;
 - `paginas.jsonl`: fonte, variação, página, contagem, IDs, falha;
 - `candidatos.jsonl`: ID, URL, status, evidência, horário.
+
+Quando o usuário pede “tudo”, mantenha a execução ativa até concluir cada recorte acessível e validar a fila de candidatos. Demora nunca é motivo para encerrar. Guarde checkpoints de progresso em memória durante a sessão e retome após falha transitória de ferramenta. Retomada em sessão futura pode ler/gravar checkpoints locais somente com consentimento; sem isso, não persista dados e explique que a próxima sessão precisará redescobrir o ponto. Nunca abandone silenciosamente uma fila incompleta.
 
 `run_id` = timestamp UTC + hash curto do pedido. Ao retomar, pule `(fonte, variação, página)` concluídas, revalide pendentes e só então anexe o registro final.
 
